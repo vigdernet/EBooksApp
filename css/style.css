@@ -445,6 +445,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .primary-btn { position: sticky; bottom: calc(8px + var(--safe-bottom)); }
 
   .page-viewport { inset: 4px 22px 4px; }
+
+  /* footer: smaller, same look as the hero subtitle */
+  .site-footer {
+    font-size: .68rem;
+    gap: 5px;
+    padding-top: 12px;
+    color: var(--muted-on-dark);
+    text-shadow: 0 2px 10px rgba(0,0,0,.6);
+  }
+  .site-footer .version {
+    padding: 0;
+    background: none;
+    border: 0;
+    color: inherit;
+  }
   .seg button { font-size: .78rem; padding: 9px 2px; }
 }
 
