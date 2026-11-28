@@ -6,6 +6,8 @@
 
   /* ---------------- configuration ---------------- */
   const CONFIG = {
+    version: '1.0.0',
+    footer: 'Ronny Vigders EBooks App 2026',
     brand: 'ספרייה דיגיטלית',
     heroTitle: 'המקום שבו סיפורים מתעוררים לחיים',
     heroSub: 'בחרו ספר מהמדף, לחצו על הכריכה וצאו למסע.',
@@ -826,6 +828,8 @@
     $('#brandName').textContent = CONFIG.brand;
     $('#heroTitle').textContent = CONFIG.heroTitle;
     $('#heroSub').textContent = CONFIG.heroSub;
+    $('#footerName').textContent = CONFIG.footer;
+    $('#appVersion').textContent = 'v' + CONFIG.version;
     bind();
     try {
       books = await loadBooks();
