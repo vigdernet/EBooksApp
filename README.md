@@ -2,6 +2,8 @@
 
 ![version](https://img.shields.io/badge/version-1.0.0-6c8cff) ![tech](https://img.shields.io/badge/HTML%20%7C%20CSS%20%7C%20JavaScript-vanilla-f0db4f) ![platforms](https://img.shields.io/badge/desktop%20%7C%20iPad%20%7C%20mobile-responsive-8f6bff)
 
+**🌐 Live demo / הדגמה חיה: [www.vigder.co.il/EBooksApp](https://www.vigder.co.il/EBooksApp/)**
+
 [עברית](#עברית) · [English](#english)
 
 ---
@@ -14,6 +16,10 @@
 
 **Ronny Vigders EBooks App** היא ספרייה דיגיטלית לקריאת ספרים אלקטרוניים בדפדפן. היא מותאמת למחשב, לאייפד ולטלפון נייד.
 האפליקציה מציגה מדף ספרים, דף פרטים לכל ספר וקורא נוח עם הגדרות תצוגה. היא בנויה ב־HTML, ב־CSS וב־JavaScript בלבד, בלי ספריות צד שלישי מלבד PDF.js.
+
+### צפייה באפליקציה
+
+אפשר להתרשם מהאפליקציה העובדת באתר שלי: **[www.vigder.co.il/EBooksApp](https://www.vigder.co.il/EBooksApp/)**
 
 ### מה היא עושה?
 
@@ -86,6 +92,10 @@ python -m http.server 8765
 
 **Ronny Vigders EBooks App** is a digital library for reading e-books in the browser, with a responsive layout for desktop, iPad and mobile.
 It shows a bookshelf, a details page for each book and a comfortable reader with display settings. It is built with plain HTML, CSS and JavaScript; the only third-party library is PDF.js.
+
+### See it live
+
+You can try the working app on my website: **[www.vigder.co.il/EBooksApp](https://www.vigder.co.il/EBooksApp/)**
 
 ### What does it do?
 
