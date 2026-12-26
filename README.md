@@ -82,6 +82,15 @@ python -m http.server 8765
 
 את שם האפליקציה, הכותרת, שורת התחתית ומספר הגרסה משנים בראש הקובץ `js/app.js`, באובייקט `CONFIG`.
 
+### היסטוריית גרסאות
+
+**1.0.1**
+- נוספה תמיכה בספרים עם תוכן עניינים וחלוקה לפרקים: תוכן העניינים מוצג בעמוד נפרד, לחיצה על שם פרק קופצת אליו, וכל פרק מתחיל בעמוד חדש.
+- התקציר מדלג על תוכן העניינים ומתחיל בטקסט שאחריו.
+
+**1.0.0**
+- הגרסה הראשונה.
+
 </div>
 
 ---
@@ -160,6 +169,15 @@ The app name, headline, footer text and version number are set in the `CONFIG` o
 ├── resources/               # background image
 └── ebooks/                  # books: PDF + cover with the same name
 ```
+
+### Changelog
+
+**1.0.1**
+- Added support for books with a table of contents and chapters: the contents appear on a separate page, clicking a chapter name jumps to it, and each chapter starts on a new page.
+- The summary skips the table of contents and starts with the text after it.
+
+**1.0.0**
+- First release.
 
 ---
 
