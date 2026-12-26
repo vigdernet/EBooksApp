@@ -6,7 +6,7 @@
 
   /* ---------------- configuration ---------------- */
   const CONFIG = {
-    version: '1.0.0',
+    version: '1.0.1',
     footer: 'Ronny Vigders EBooks App 2026',
     brand: 'ספרייה דיגיטלית',
     heroTitle: 'המקום שבו סיפורים מתעוררים לחיים',
@@ -206,7 +206,7 @@
   }
 
   /**
-   * Turns the PDF into a list of blocks: {type:'h'|'p', text}
+   * Turns the PDF into a list of blocks: {type:'h'|'p'|'toc', text}
    * Works line-by-line using item positions, detects paragraphs, headings,
    * page numbers and running headers/footers.
    */
@@ -239,8 +239,25 @@
     let para = null;
     const flush = () => { if (para && para.text.trim()) blocks.push(para); para = null; };
 
-    pages.forEach((lines) => {
-      const body = lines.filter((l, i) => !((i === 0 || i === lines.length - 1) && (isPageNum(l) || isRunning(l))));
+    const bodies = pages.map((lines) =>
+      lines.filter((l, i) => !((i === 0 || i === lines.length - 1) && (isPageNum(l) || isRunning(l)))));
+    const toc = findToc(bodies);
+    const unlinked = new Map((toc ? toc.entries : []).map((e, i) => [matchKey(e), i]));
+
+    bodies.forEach((allLines, pageNo) => {
+      const body = toc ? allLines.filter((l) => !toc.lines.has(l)) : allLines;
+      if (toc && toc.page === pageNo) {
+        // anything printed above the contents title stays before it
+        const above = body.filter((l) => l.y > toc.y);
+        addLines(above, pageNo);
+        flush();
+        blocks.push({ type: 'toc', text: toc.title, entries: toc.entries });
+        addLines(body.filter((l) => l.y <= toc.y), pageNo);
+      } else addLines(body, pageNo);
+    });
+    flush();
+
+    function addLines(body, pageNo) {
       if (!body.length) return;
       const right = median(body.map((l) => l.x1));
       const left = median(body.map((l) => l.x0));
@@ -249,14 +266,27 @@
       for (let i = 1; i < body.length; i++) gaps.push(body[i - 1].y - body[i].y);
       const lineGap = median(gaps.filter((g) => g > 0)) || bodyH * 1.4;
 
+      let skip = 0; // lines already used by a multi-line chapter title
       body.forEach((l, i) => {
+        if (skip) { skip--; return; }
         const rtl = l.rtl;
+        // a chapter title that is listed in the table of contents (may span up to 3 lines)
+        for (let n = 1; n <= 3 && unlinked.size && i + n <= body.length; n++) {
+          const text = body.slice(i, i + n).map((x) => x.text).join(' ');
+          const key = matchKey(text);
+          if (!unlinked.has(key)) continue;
+          flush();
+          blocks.push({ type: 'h', text, entry: unlinked.get(key), _page: pageNo });
+          unlinked.delete(key);
+          skip = n - 1;
+          return;
+        }
         const isHeading = l.h > bodyH * 1.25 && l.text.length < 80;
         if (isHeading) {
           flush();
           const prev = blocks[blocks.length - 1];
-          if (prev && prev.type === 'h' && prev._page === pages.indexOf(lines)) prev.text += ' ' + l.text; // multi-line heading
-          else blocks.push({ type: 'h', text: l.text, _page: pages.indexOf(lines) });
+          if (prev && prev.type === 'h' && prev._page === pageNo) prev.text += ' ' + l.text; // multi-line heading
+          else blocks.push({ type: 'h', text: l.text, _page: pageNo });
           return;
         }
         const prevL = body[i - 1];
@@ -270,17 +300,76 @@
         const short = rtl ? (l.x0 - left) > width * 0.12 : (right - l.x1) > width * 0.12;
         para._ended = short || centered;
       });
-    });
-    flush();
+    }
 
     const all = blocks.map((b) => b.text).join(' ');
     const hebCount = (all.match(/[֐-׿]/g) || []).length;
     const latCount = (all.match(/[A-Za-z]/g) || []).length;
     return {
-      blocks: blocks.map(({ type, text }) => ({ type, text: text.replace(/\s+/g, ' ').trim() })),
+      blocks: blocks.map(({ type, text, entry, entries }) => ({ type, entry, entries, text: text.replace(/\s+/g, ' ').trim() })),
       dir: hebCount >= latCount ? 'rtl' : 'ltr',
       chars: all.length,
     };
+  }
+
+  /**
+   * Finds a table of contents: a "תוכן העניינים" / "Contents" title and the
+   * entries below it (possibly over several pages).
+   * Returns null when the book has none.
+   */
+  const TOC_TITLE = /^(תו?כן(\s+ה?ע[ינ]{3,7}ם)?|(table\s+of\s+)?contents)$/i;
+  const TOC_LEADER = /\s*(?:[._·•]\s?|…\s?){4,}.*$|\s*…{2,}.*$/;
+  const TOC_NUMBER = /\s+\d{1,4}$/;
+  const matchKey = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+  function findToc(bodies) {
+    const limit = Math.min(bodies.length, 20); // contents sit at the start of a book
+    for (let page = 0; page < limit; page++) {
+      const at = bodies[page].findIndex((l) => TOC_TITLE.test(l.text.replace(/[:\-–—\s]+$/, '')));
+      if (at < 0) continue;
+
+      const title = bodies[page][at];
+      const after = bodies[page].slice(at + 1);
+      const probe = after.length ? after.slice(0, 4) : (bodies[page + 1] || []).slice(0, 4);
+      const style = probe.some((l) => TOC_LEADER.test(l.text)) ? 'leader'
+        : probe.some((l) => TOC_NUMBER.test(l.text)) ? 'number' : 'plain';
+      const rest = style === 'plain' ? after : after.concat(...bodies.slice(page + 1, page + 15));
+
+      const lines = new Set([title]);
+      const entries = [];
+      const seen = new Set();
+      const add = (t) => { const k = matchKey(t); if (k) { entries.push(t.trim()); seen.add(k); } };
+      const rowWidth = Math.max(...after.map((l) => l.x1 - l.x0), 1);
+      let pending = []; // lines without a page number: wrapped entries or part titles
+      let lastNum = 0;
+
+      for (const l of rest) {
+        if (seen.has(matchKey(l.text))) break; // the first chapter itself starts here
+        if (style === 'plain') {
+          if (l.text.length > 70) break;
+          add(l.text); lines.add(l);
+          continue;
+        }
+        const num = +(l.text.match(/(\d{1,4})$/) || [])[1] || 0;
+        const isEntry = style === 'leader' ? TOC_LEADER.test(l.text) : TOC_NUMBER.test(l.text) && num >= lastNum;
+        if (!isEntry) {
+          pending.push(l);
+          if (pending.length > 2) break;
+          continue;
+        }
+        lastNum = num || lastNum;
+        let head = '';
+        pending.forEach((p) => {
+          if (p.x1 - p.x0 > rowWidth * 0.6) head += p.text + ' '; // wrapped entry
+          else { add(head + p.text); head = ''; }                 // part title
+        });
+        add(head + l.text.replace(style === 'leader' ? TOC_LEADER : TOC_NUMBER, ''));
+        pending.concat(l).forEach((x) => lines.add(x));
+        pending = [];
+      }
+      if (entries.length >= (style === 'plain' ? 2 : 1)) return { page, y: title.y, title: title.text, entries, lines };
+    }
+    return null;
   }
 
   function buildLines(items, vp) {
@@ -376,7 +465,9 @@
       if (!b.description) {
         const t = await getText(b);
         if (current !== b) return;
-        const paras = t.blocks.filter((x) => x.type === 'p' && x.text.length > 60);
+        // skip everything up to and including the table of contents
+        const start = t.blocks.findIndex((x) => x.type === 'toc') + 1;
+        const paras = t.blocks.slice(start).filter((x) => x.type === 'p' && x.text.length > 60);
         let s = '';
         for (const p of paras) { if (s.length > 700) break; s += (s ? '\n\n' : '') + p.text; }
         desc.textContent = s || 'אין תקציר זמין לספר זה.';
@@ -428,7 +519,7 @@
   const R = {
     el: $('#reader'), viewport: $('#viewport'), flow: $('#flow'), pdfScroll: $('#pdfScroll'),
     slider: $('#pageSlider'), num: $('#pageNum'), loader: $('#loader'),
-    page: 0, pages: 1, cols: 1, stride: 0, dir: 'rtl', text: null, headings: [],
+    page: 0, pages: 1, cols: 1, stride: 0, dir: 'rtl', text: null, headings: [], tocLinks: [],
     pdfObserver: null, rendered: new Set(), book: null,
   };
 
@@ -468,7 +559,17 @@
     R.flow.dir = t.dir;
     let firstPara = true;
     R.flow.innerHTML = t.blocks.map((blk) => {
-      if (blk.type === 'h') { firstPara = true; return `<h2>${esc(blk.text)}</h2>`; }
+      if (blk.type === 'toc') {
+        firstPara = true;
+        const linked = new Set(t.blocks.map((x) => x.entry));
+        return `<nav class="toc"><h2>${esc(blk.text)}</h2>${blk.entries.map((e, i) => linked.has(i)
+          ? `<button class="toc-link" data-entry="${i}"><span>${esc(e)}</span><i></i><b></b></button>`
+          : `<div class="toc-item">${esc(e)}</div>`).join('')}</nav>`;
+      }
+      if (blk.type === 'h') {
+        firstPara = true;
+        return `<h2${blk.entry != null ? ` data-chapter="${blk.entry}"` : ''}>${esc(blk.text)}</h2>`;
+      }
       const isFirst = firstPara && blk.text.length > 80;   // no drop-cap on short title lines
       const cls = isFirst ? ' class="first"' : '';
       if (blk.text.length > 80) firstPara = false;
@@ -505,6 +606,14 @@
     R.pages = pageOf(end) + 1;
     R.headings = $$('h2', R.flow).map((h) => ({ page: pageOf(h.getBoundingClientRect()), text: h.textContent }));
 
+    // contents page: number of the page each chapter starts on in the current layout
+    R.tocLinks = $$('.toc-link', R.flow).map((el) => {
+      const rect = $(`h2[data-chapter="${el.dataset.entry}"]`, R.flow).getBoundingClientRect();
+      const off = R.dir === 'rtl' ? box.right - rect.right : rect.left - box.left;
+      $('b', el).textContent = Math.floor((off + 2) / (R.stride / R.cols)) + 1;
+      return { el, page: pageOf(el.getBoundingClientRect()), target: pageOf(rect) };
+    });
+
     R.slider.max = R.pages;
     goTo(Math.round(fraction * (R.pages - 1)), false);
     void R.flow.offsetWidth;
@@ -517,8 +626,19 @@
     const x = R.page * R.stride * (R.dir === 'rtl' ? 1 : -1);
     R.flow.style.transform = `translateX(${x}px)`;
     if (!animate) { void R.flow.offsetWidth; R.flow.classList.remove('no-anim'); }
+    R.tocLinks.forEach((l) => { l.el.tabIndex = l.page === R.page ? 0 : -1; });
     updateIndicator();
     savePos();
+  }
+
+  // Opens the chapter of the contents entry under the pointer, if there is one.
+  // (The page-turn zones cover the sides of the page, so look beneath them too.)
+  function followToc(e) {
+    const el = e.target.closest('.toc-link')
+      || document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest('.toc-link')).find(Boolean);
+    const link = el && R.tocLinks.find((l) => l.el === el);
+    if (link) goTo(link.target);
+    return !!link;
   }
 
   function updateIndicator() {
@@ -743,8 +863,8 @@
     });
 
     // reader
-    $('#turnNext').addEventListener('click', next);
-    $('#turnPrev').addEventListener('click', prev);
+    $('#turnNext').addEventListener('click', (e) => followToc(e) || next());
+    $('#turnPrev').addEventListener('click', (e) => followToc(e) || prev());
     $('#settingsBtn').addEventListener('click', () => toggleSheet());
     $('#sheetScrim').addEventListener('click', () => toggleSheet(false));
     $$('.seg').forEach((seg) => seg.addEventListener('click', (e) => {
@@ -759,7 +879,7 @@
     R.pdfScroll.addEventListener('scroll', () => requestAnimationFrame(onPdfScroll), { passive: true });
 
     // tap centre of page -> toggle immersive mode
-    R.viewport.addEventListener('click', () => R.el.classList.toggle('immersive'));
+    R.viewport.addEventListener('click', (e) => followToc(e) || R.el.classList.toggle('immersive'));
 
     // swipe
     let sx = 0, sy = 0, st = 0;
@@ -783,6 +903,7 @@
         if (e.key === 'Escape' && !$('#details').hidden) go('');
         return;
       }
+      if (e.key === ' ' && e.target.closest('.toc-link')) return; // activates the link
       const rtl = R.dir === 'rtl';
       switch (e.key) {
         case 'ArrowLeft': rtl ? next() : prev(); break;

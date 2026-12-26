@@ -1,6 +1,6 @@
 # Ronny Vigders EBooks App
 
-![version](https://img.shields.io/badge/version-1.0.0-6c8cff) ![tech](https://img.shields.io/badge/HTML%20%7C%20CSS%20%7C%20JavaScript-vanilla-f0db4f) ![platforms](https://img.shields.io/badge/desktop%20%7C%20iPad%20%7C%20mobile-responsive-8f6bff)
+![version](https://img.shields.io/badge/version-1.0.1-6c8cff) ![tech](https://img.shields.io/badge/HTML%20%7C%20CSS%20%7C%20JavaScript-vanilla-f0db4f) ![platforms](https://img.shields.io/badge/desktop%20%7C%20iPad%20%7C%20mobile-responsive-8f6bff)
 
 **🌐 Live demo / הדגמה חיה: [www.vigder.co.il/EBooksApp](https://www.vigder.co.il/EBooksApp/)**
 
@@ -163,4 +163,4 @@ The app name, headline, footer text and version number are set in the `CONFIG` o
 
 ---
 
-**Ronny Vigders EBooks App 2026 · v1.0.0**
+**Ronny Vigders EBooks App 2026 · v1.0.1**

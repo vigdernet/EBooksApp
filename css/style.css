@@ -342,6 +342,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
   margin: .6em 0 1.1em;
 }
 .flow h2:first-child { break-before: auto; }
+/* table of contents: always on a page of its own */
+.flow .toc { break-before: column; break-after: column; }
+.flow .toc:first-child { break-before: auto; }
+.flow .toc h2 { break-before: auto; }
+.flow .toc-link, .flow .toc-item {
+  display: flex; align-items: baseline; gap: 8px;
+  width: 100%; margin: 0; padding: .45em 0;
+  border: 0; background: none; color: inherit;
+  font: inherit; line-height: 1.4; text-align: start;
+  break-inside: avoid;
+}
+.flow .toc-link i { flex: 1; min-width: 20px; border-bottom: 2px dotted var(--r-muted); }
+.flow .toc-link b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.flow .toc-link:hover span, .flow .toc-link:focus-visible span { text-decoration: underline; }
+.flow .toc-link:focus-visible { outline: none; }
 .flow .end-mark { display: block; height: 1px; }
 
 .reader[data-mode="pdf"] .page-viewport,
